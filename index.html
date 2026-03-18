@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Darkness</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="manifest" href="/manifest.json">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daily Darkness">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="apple-touch-icon" sizes="57x57"   href="/icons/icon-57x57.png">
+<link rel="apple-touch-icon" sizes="60x60"   href="/icons/icon-60x60.png">
+<link rel="apple-touch-icon" sizes="72x72"   href="/icons/icon-72x72.png">
+<link rel="apple-touch-icon" sizes="76x76"   href="/icons/icon-76x76.png">
+<link rel="apple-touch-icon" sizes="114x114" href="/icons/icon-114x114.png">
+<link rel="apple-touch-icon" sizes="120x120" href="/icons/icon-120x120.png">
+<link rel="apple-touch-icon" sizes="144x144" href="/icons/icon-144x144.png">
+<link rel="apple-touch-icon" sizes="152x152" href="/icons/icon-152x152.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/icon-180x180.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0a;
+    --surface: #111111;
+    --border: #1e1e1e;
+    --text: #e8e2d9;
+    --muted: #4a4540;
+    --accent: #c0392b;
+    --accent-dim: #7a1f15;
+    --mono: 'DM Mono', monospace;
+    --serif: 'DM Serif Display', serif;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    overflow: hidden;
+  }
+
+  /* Subtle noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
+
+  /* Header */
+  header {
+    padding: 2.5rem 0 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .brand {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .brand-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.25em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .brand-title {
+    font-family: var(--serif);
+    font-size: 1.1rem;
+    color: var(--text);
+    letter-spacing: 0.02em;
+  }
+
+  .date-display {
+    text-align: right;
+  }
+
+  .date-day {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    display: block;
+  }
+
+  .date-full {
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-top: 0.2rem;
+  }
+
+  /* Main joke area */
+  main {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3rem 0;
+    gap: 2.5rem;
+  }
+
+  .joke-number {
+    font-size: 0.55rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--accent-dim);
+  }
+
+  .joke-card {
+    position: relative;
+  }
+
+  .joke-card::before {
+    content: '';
+    position: absolute;
+    left: -2rem;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, transparent, var(--accent), transparent);
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  .joke-card.revealed::before {
+    opacity: 1;
+  }
+
+  .joke-setup {
+    font-family: var(--serif);
+    font-size: clamp(1.4rem, 3vw, 2rem);
+    line-height: 1.45;
+    color: var(--text);
+    margin-bottom: 2.5rem;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+
+  .joke-setup.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .punchline-wrapper {
+    overflow: hidden;
+    height: 0;
+    transition: height 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .joke-punchline {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: clamp(1.3rem, 2.5vw, 1.75rem);
+    line-height: 1.45;
+    color: var(--accent);
+    padding-top: 0.25rem;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.6s ease 0.1s, transform 0.6s ease 0.1s;
+  }
+
+  .joke-punchline.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Reveal button */
+  .reveal-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.75rem 1.25rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    width: fit-content;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.5s ease 0.4s, transform 0.5s ease 0.4s, border-color 0.2s, color 0.2s;
+  }
+
+  .reveal-btn.visible {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .reveal-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--text);
+  }
+
+  .reveal-btn:active {
+    transform: scale(0.98);
+  }
+
+  .reveal-btn .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  .reveal-btn.hidden {
+    pointer-events: none;
+    opacity: 0 !important;
+  }
+
+  /* Footer */
+  footer {
+    padding: 1.5rem 0 2rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+  }
+
+  .share-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.75rem 1.25rem;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  .share-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--text);
+  }
+
+  .share-btn:active { transform: scale(0.98); }
+
+  .share-btn svg {
+    width: 12px;
+    height: 12px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .copied-msg {
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    opacity: 0;
+    transition: opacity 0.3s;
+    margin-right: 1rem;
+  }
+
+  .copied-msg.show { opacity: 1; }
+
+  /* Animations */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .app {
+    animation: fadeSlideIn 0.8s ease both;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <span class="brand-label">Daily Dispatch</span>
+      <span class="brand-title">☽ Daily Darkness</span>
+    </div>
+    <div class="date-display">
+      <span class="date-day" id="dayName"></span>
+      <div class="date-full" id="dateString"></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="joke-card" id="jokeCard">
+      <div class="joke-setup" id="jokeSetup"></div>
+      <button class="reveal-btn" id="revealBtn" onclick="revealPunchline()">
+        <span class="dot"></span>
+        Reveal punchline
+      </button>
+      <div class="punchline-wrapper" id="punchlineWrapper">
+        <div class="joke-punchline" id="jokePunchline"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span class="copied-msg" id="copiedMsg">Copied</span>
+    <button class="share-btn" id="shareBtn" onclick="shareJoke()">
+      <svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      Share today's joke
+    </button>
+  </footer>
+</div>
+
+<script>
+  const jokes = [
+    {
+      setup: "I asked my doctor how long I had to live.\n\nHe said, \"Ten.\"\n\nI said, \"Ten what? Years? Months? Weeks?\"",
+      punchline: "He said, \"Nine… eight… seven…\""
+    },
+    {
+      setup: "My wife told me I had to stop acting like a flamingo.",
+      punchline: "I had to put my foot down."
+    },
+    {
+      setup: "A man walks into a library and asks for books about paranoia.",
+      punchline: "The librarian whispers, \"They're right behind you.\""
+    },
+    {
+      setup: "I was reading a great book about an immortal dog the other day.",
+      punchline: "It was impossible to put down."
+    },
+    {
+      setup: "My grandfather has the heart of a lion.",
+      punchline: "And a lifetime ban from the zoo."
+    },
+    {
+      setup: "I told my wife she was drawing her eyebrows too high.",
+      punchline: "She looked surprised."
+    },
+    {
+      setup: "A funeral director says to a grieving widow:\n\n\"How old was your husband?\"\n\n\"Ninety-two,\" she says. \"Two years older than me.\"",
+      punchline: "\"Hardly worth going home, really.\""
+    },
+    {
+      setup: "I just read an article that said 90% of car accidents happen within five miles of home.",
+      punchline: "So I moved."
+    },
+    {
+      setup: "My wife said I had to stop telling dead baby jokes.\n\nI said, \"Why?\"\n\nShe said, \"Because it's offensive and I don't like it.\"\n\nI said, \"Come on, they're just a bit of fun.\"",
+      punchline: "She said, \"Not to me they aren't.\"\n\nI said, \"Fair enough. Ours were pretty bad.\""
+    },
+    {
+      setup: "I told my therapist that I've been hearing voices.\n\nShe said, \"You don't have a therapist.\"",
+      punchline: "\"That was perfect,\" said the voices."
+    },
+    {
+      setup: "Two undertakers are chatting at work.\n\nOne says: \"I slept with a corpse last night.\"\n\nThe other says: \"You monster. Was it a man or a woman?\"",
+      punchline: "\"Woman, of course. What do you think I am — some kind of freak?\""
+    },
+    {
+      setup: "My doctor told me I only had six months to live.\n\nI said I couldn't pay his bill.\n\nHe gave me another six months.",
+      punchline: ""
+    },
+    {
+      setup: "I went to a support group for compulsive liars last week.",
+      punchline: "It was the best meeting I've never attended."
+    },
+    {
+      setup: "They say there's a person capable of murder in every friend group.",n
+      punchline: "I'm glad I killed mine before he could do anything about it."
+    },
+    {
+      setup: "I asked the nurse if I could do my own stitches.\n\nShe said, \"Suture self.\"",
+      punchline: ""
+    },
+    {
+      setup: "My wife left me because of my obsession with Linkin Park.\n\nAt first I was in shock.",
+      punchline: "But in the end, it doesn't even matter."
+    },
+    {
+      setup: "A man is at his wife's grave.\n\nHe says, \"We were married for forty years and you never once made me a home-cooked meal.\"",
+      punchline: "A woman nearby says, \"Some men don't deserve one.\"\n\nHe says, \"I know — I'm talking to her now.\""
+    },
+    {
+      setup: "I got fired from the suicide hotline.",
+      punchline: "Apparently \"Have you tried turning it off and on again?\" is not appropriate."
+    },
+    {
+      setup: "My dad always said, \"Fight fire with fire.\"",
+      punchline: "Lovely man. Terrible firefighter."
+    },
+    {
+      setup: "The human body is 70% water.",
+      punchline: "So basically I'm just a slightly more interesting puddle making worse decisions."
+    },
+    {
+      setup: "I visited my friend in hospital after his operation.\n\nHe said, \"I can't feel my legs.\"\n\nI said, \"I know.\"",
+      punchline: "\"I amputated your arms.\""
+    },
+    {
+      setup: "Dark humor is like food.",
+      punchline: "Not everyone gets it."
+    },
+    {
+      setup: "I have a lot of growing up to do.",
+      punchline: "I realized that the other day inside my fort."
+    },
+    {
+      setup: "What's the difference between a Lamborghini and a body bag full of dead babies?",
+      punchline: "I don't have a Lamborghini in my garage."
+    },
+    {
+      setup: "My wife asked why I never blink during sex.",
+      punchline: "I told her I don't have enough time to."
+    },
+    {
+      setup: "I told my wife she should embrace her mistakes.",
+      punchline: "She gave me a hug."
+    },
+    {
+      setup: "People say I'm condescending.",
+      punchline: "That means I talk down to people."
+    },
+    {
+      setup: "I bought my wife a mood ring the other day.\n\nWhen she's in a good mood it turns blue.\n\nWhen she's in a bad mood…",
+      punchline: "It leaves a red mark on my forehead."
+    },
+    {
+      setup: "A man is walking in a cemetery when he hears the sound of music.\n\nHe follows it and discovers a man playing violin next to a grave.\n\n\"Excuse me,\" the man says. \"Whose grave is that?\"\n\n\"Beethoven's,\" the violinist replies.",
+      punchline: "\"But that's his ninth symphony playing backwards.\"\n\n\"Ah yes,\" says the violinist. \"He's been decomposing.\""
+    },
+    {
+      setup: "My therapist says I have trouble accepting things I can't control.",
+      punchline: "We'll see about that."
+    }
+  ];
+
+  function getDayIndex() {
+    const epoch = new Date('2024-01-01');
+    const now = new Date();
+    const diff = Math.floor((now - epoch) / (1000 * 60 * 60 * 24));
+    return diff % jokes.length;
+  }
+
+  function getStreak() {
+    const today = new Date().toDateString();
+    const data = JSON.parse(localStorage.getItem('jokeStreak') || '{"dates":[], "last":""}');
+    if (data.last !== today) {
+      data.dates.push(today);
+      if (data.dates.length > 7) data.dates.shift();
+      data.last = today;
+      localStorage.setItem('jokeStreak', JSON.stringify(data));
+    }
+    return data.dates.length;
+  }
+
+  function formatCountdown() {
+    const now = new Date();
+    const tomorrow = new Date(now);
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    tomorrow.setHours(0, 0, 0, 0);
+    const diff = tomorrow - now;
+    const h = Math.floor(diff / 3600000);
+    const m = Math.floor((diff % 3600000) / 60000);
+    const s = Math.floor((diff % 60000) / 1000);
+    return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+  }
+
+  function revealPunchline() {
+    const btn = document.getElementById('revealBtn');
+    const wrapper = document.getElementById('punchlineWrapper');
+    const punchline = document.getElementById('jokePunchline');
+    const card = document.getElementById('jokeCard');
+
+    // Measure punchline height
+    wrapper.style.height = 'auto';
+    const height = wrapper.scrollHeight;
+    wrapper.style.height = '0';
+
+    // Animate open
+    requestAnimationFrame(() => {
+      wrapper.style.height = height + 'px';
+      setTimeout(() => {
+        punchline.classList.add('visible');
+        card.classList.add('revealed');
+      }, 100);
+    });
+
+    btn.classList.add('hidden');
+  }
+
+  function shareJoke() {
+    const idx = getDayIndex();
+    const joke = jokes[idx];
+    const text = joke.punchline
+      ? `${joke.setup}\n\n${joke.punchline}`
+      : joke.setup;
+
+    if (navigator.share) {
+      navigator.share({ text });
+    } else {
+      navigator.clipboard.writeText(text).then(() => {
+        const msg = document.getElementById('copiedMsg');
+        msg.classList.add('show');
+        setTimeout(() => msg.classList.remove('show'), 2000);
+      });
+    }
+  }
+
+  function init() {
+    const idx = getDayIndex();
+    const joke = jokes[idx];
+
+    // Date
+    const now = new Date();
+    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    document.getElementById('dayName').textContent = days[now.getDay()];
+    document.getElementById('dateString').textContent = `${months[now.getMonth()]} ${now.getDate()}, ${now.getFullYear()}`;
+
+    // Setup
+    const setupEl = document.getElementById('jokeSetup');
+    setupEl.innerHTML = joke.setup.replace(/\n/g, '<br>');
+
+    // Punchline
+    if (joke.punchline) {
+      document.getElementById('jokePunchline').innerHTML = joke.punchline.replace(/\n/g, '<br>');
+    } else {
+      document.getElementById('revealBtn').style.display = 'none';
+    }
+
+    // Animate in
+    setTimeout(() => {
+      setupEl.classList.add('visible');
+      setTimeout(() => {
+        if (joke.punchline) {
+          document.getElementById('revealBtn').classList.add('visible');
+        }
+      }, 300);
+    }, 200);
+  }
+
+  init();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js');
+    });
+  }
+</script>
+</body>
+</html>
